@@ -14,7 +14,7 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "8880655869")
 FUSO_HORARIO = ZoneInfo("America/Sao_Paulo")
 
 VALOR_ENTRADA_EUR = 100.0
-LIMIAR_CONFIANCA = 0.55  # Ajuste para 0.58 se quiser sinais ainda mais filtrados
+LIMIAR_CONFIANCA = 0.55
 DURACAO_OPERACAO_MINUTOS = 5
 INTERVALO_SEGUNDOS = 60
 COOLDOWN_CICLOS = 2
@@ -27,9 +27,8 @@ def calcular_horarios_operacao(ts_candle_raw, duracao_minutos=DURACAO_OPERACAO_M
     ts = pd.Timestamp(ts_candle_raw)
     if ts.tzinfo is None:
         ts = ts.tz_localize(timezone.utc)
-    fechamento_candle = ts.tz_convert(FUSO_HORARIO).to_pydatetime() + timedelta(
-        minutes=duracao_minutos
-    )
+    dt_base = ts.to_pydatetime()
+    fechamento_candle = dt_base.astimezone(FUSO_HORARIO) + timedelta(minutes=duracao_minutos)
     agora = datetime.now(FUSO_HORARIO)
     hora_entrada = fechamento_candle
     while hora_entrada <= agora:
@@ -54,7 +53,7 @@ def enviar_telegram(mensagem):
 
 
 def preparar_e_treinar(ticker):
-    df = yf.download(ticker, period="5d", interval="5m", progress=False, auto_adjust=False)
+    df = yf.download(ticker, period="5d", interval="5m", progress=False)
     if df is None or df.empty:
         raise ValueError(f"Sem dados retornados para {ticker}.")
     if isinstance(df.columns, pd.MultiIndex):
@@ -112,7 +111,8 @@ def preparar_e_treinar(ticker):
 if __name__ == "__main__":
     ativos = ["EURUSD=X"]
     ciclo = 0
-    print("--- INICIANDO ROBÔ NETO TRADER PRO (EUR/USD M5 BALANCEADO) ---")
+    print("--- INICIANDO ROBÔ NETO TRADER PRO (EUR/USD M5 BALANÇADO) ---")
+    enviar_telegram("🤖 Robô NETO TRADER PRO iniciado e monitorando EUR/USD (M5).")
 
     while True:
         ciclo += 1
