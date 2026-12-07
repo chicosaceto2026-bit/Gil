@@ -1,6 +1,6 @@
 numpy
-pandas
-requests
-scikit-learn
-yfinance
+2. pandas
+3. requests
+4. yfinance
+5. scikit-learn
 
