@@ -1,3 +1,4 @@
+
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -175,7 +176,7 @@ if __name__ == "__main__":
                     print(f"📊 Ativo: {ticker} -> {acao}")
 
             except Exception as e:
-                print(f"ar {ativo}: {e}")
+                print(f"❌ Erro ao processar {ativo}: {e}")
 
         print(f"⏰ Aguardando próximo ciclo ({INTERVALO_SEGUNDOS}s)...")
         time.sleep(INTERVALO_SEGUNDOS)
