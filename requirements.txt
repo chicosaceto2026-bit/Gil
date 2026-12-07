@@ -1,4 +1,5 @@
 numpy
 pandas
-requestsscikit-learn
+requests
+scikit-learn
 yfinance
