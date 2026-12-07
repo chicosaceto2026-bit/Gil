@@ -1,6 +1,5 @@
 numpy
-2. pandas
-3. requests
-4. yfinance
-5. scikit-learn
-
+pandas
+requests
+yfinance
+scikit-learn
