@@ -1,4 +1,3 @@
-
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -73,8 +72,11 @@ def preparar_e_treinar(ticker):
     df["RSI"] = 100 - (100 / (1 + rs))
     df["RSI"] = df["RSI"].fillna(50.0)
 
+    # Direção do candle atual (verde = 1, vermelha = 0)
+    candle_verde = bool(df["Close"].iloc[-1] >= df["Open"].iloc[-1])
+
     features = ["SMA_21", "EMA_9", "Retorno", "Vol", "RSI"]
-    df_validos = df.dropna(subset=features + ["Close"]).copy()
+    df_validos = df.dropna(subset=features + ["Close", "Open"]).copy()
     if len(df_validos) < 30:
         raise ValueError(f"Dados insuficientes para treinar {ticker}.")
 
@@ -105,14 +107,28 @@ def preparar_e_treinar(ticker):
     prob_venda = float(prob_classes[classes.index(0)]) if 0 in classes else 0.0
     prob_compra = float(prob_classes[classes.index(1)]) if 1 in classes else 0.0
 
-    sinal = 1 if prob_compra > prob_venda else 0
-    return ticker, sinal, prob_compra, prob_venda, rsi_atual, timestamp_candle, ts_raw
+    # Só dispara COMPRA se o candle for verde e VENDA se o candle for vermelho
+    if sinal_bruto := (1 if prob_compra > prob_venda else 0):
+        sinal = 1 if candle_verde else -1
+    else:
+        sinal = 0 if not candle_verde else -1
+
+    return (
+        ticker,
+        sinal,
+        prob_compra,
+        prob_venda,
+        rsi_atual,
+        timestamp_candle,
+        ts_raw,
+        candle_verde,
+    )
 
 
 if __name__ == "__main__":
     ativos = ["EURUSD=X"]
     ciclo = 0
-    print("--- INICIANDO ROBÔ NETO TRADER PRO (EUR/USD M5 BALANÇADO) ---")
+    print("--- INICIANDO ROBÔ NETO TRADER PRO (EUR/USD M5) ---")
     enviar_telegram("🤖 Robô NETO TRADER PRO iniciado e monitorando EUR/USD (M5).")
 
     while True:
@@ -128,6 +144,7 @@ if __name__ == "__main__":
                     rsi_atual,
                     ts_candle,
                     ts_raw,
+                    candle_verde,
                 ) = preparar_e_treinar(ativo)
 
                 em_cooldown = (ciclo - ultimo_ciclo_alerta.get(ticker, -999)) < COOLDOWN_CICLOS
@@ -138,13 +155,18 @@ if __name__ == "__main__":
                     continue
 
                 hora_entrada, hora_saida = calcular_horarios_operacao(ts_raw, DURACAO_OPERACAO_MINUTOS)
+                cor_vela = "VERDE" if candle_verde else "VERMELHA"
 
                 if sinal == 1 and prob_compra >= LIMIAR_CONFIANCA:
                     acao = f"COMPRAR ({prob_compra:.2%} de confiança)"
-                    print(f"📊 Ativo: {ticker} -> {acao} | Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}")
+                    print(
+                        f"📊 Ativo: {ticker} [{cor_vela}] -> {acao} | "
+                        f"Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}"
+                    )
                     enviou = enviar_telegram(
                         f"📈 NETO TRADER PRO\n"
                         f"Ativo: {ticker} (M5)\n"
+                        f"Vela: {cor_vela}\n"
                         f"Sinal: {acao}\n"
                         f"Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}\n"
                         f"Valor: {VALOR_ENTRADA_EUR:.2f} €\n"
@@ -157,10 +179,14 @@ if __name__ == "__main__":
 
                 elif sinal == 0 and prob_venda >= LIMIAR_CONFIANCA:
                     acao = f"VENDER ({prob_venda:.2%} de confiança)"
-                    print(f"📊 Ativo: {ticker} -> {acao} | Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}")
+                    print(
+                        f"📊 Ativo: {ticker} [{cor_vela}] -> {acao} | "
+                        f"Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}"
+                    )
                     enviou = enviar_telegram(
                         f"📉 NETO TRADER PRO\n"
                         f"Ativo: {ticker} (M5)\n"
+                        f"Vela: {cor_vela}\n"
                         f"Sinal: {acao}\n"
                         f"Entrada: {hora_entrada:%H:%M} | Saída: {hora_saida:%H:%M}\n"
                         f"Valor: {VALOR_ENTRADA_EUR:.2f} €\n"
@@ -172,7 +198,10 @@ if __name__ == "__main__":
                         ultimo_ciclo_alerta[ticker] = ciclo
 
                 else:
-                    acao = f"AGUARDAR (Compra: {prob_compra:.2%} | Venda: {prob_venda:.2%} | RSI: {rsi_atual:.1f})"
+                    acao = (
+                        f"AGUARDAR [{cor_vela}] (Compra: {prob_compra:.2%} | "
+                        f"Venda: {prob_venda:.2%} | RSI: {rsi_atual:.1f})"
+                    )
                     print(f"📊 Ativo: {ticker} -> {acao}")
 
             except Exception as e:
